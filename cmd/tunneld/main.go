@@ -12,7 +12,14 @@ type app struct{ root string }
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
+		var code checkResult
+		if errors.As(err, &code) {
+			os.Exit(int(code))
+		}
 		fmt.Fprintln(os.Stderr, "tunneld:", err)
+		if len(os.Args) > 1 && os.Args[1] == "update" {
+			os.Exit(3)
+		}
 		os.Exit(1)
 	}
 }
@@ -33,6 +40,11 @@ func run(args []string) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "version", "--version":
+		fmt.Printf("tunneld %s (%s, %s)\n", version, commit, date)
+		return nil
+	case "update":
+		return a.update(args[1:])
 	case "restart", "logs":
 		if len(args) != 2 || !identifier.MatchString(args[1]) {
 			return errors.New(usage)
@@ -115,4 +127,5 @@ func run(args []string) error {
 
 const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT]
        tunneld add NAME --host HOST --reverse PORT [--local PORT]
-       tunneld remove NAME | list | status | run HOST | logs HOST | restart HOST`
+       tunneld remove NAME | list | status | run HOST | logs HOST | restart HOST
+       tunneld version | update [--check] [--version vX.Y.Z]`

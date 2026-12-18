@@ -83,7 +83,10 @@ publishing. Document first use, service ownership and troubleshooting.
 
 ## Obstacles
 
-None yet.
+- Launch labels alone are insufficient. Host-specific symlinks gave two
+  distinct names in both the background registry and System Settings.
+- Snapshot packaging requires the README. Added the first-use guide before
+  validating archives rather than waiting for the final documentation pass.
 
 ## Found bugs
 
