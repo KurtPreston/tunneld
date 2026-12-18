@@ -59,3 +59,30 @@ installs into `~/.local/bin` and registers a [sup](https://github.com/KurtPresto
 manifest. Keep that directory on your PATH. `update` checks the download
 before replacing the executable and restarting active host services.
 Use `tunneld update --version vX.Y.Z` to select a specific release.
+For `update --check`, exit codes are 0 for an available update, 1 for
+current, 2 for a development build and 3 for an error.
+
+## Manage a host
+
+The first registration installs `tunneld-lab` in macOS Login Items or
+`tunneld@lab.service` under systemd. Removing the last registration for
+that host unloads it. macOS may group items differently across versions.
+Use a stable binary path, not `go run`: the service needs it at next login.
+
+`add` records the request, not proof of connectivity. Check `status`:
+
+- **Reconnecting:** check `tunneld logs lab` and confirm SSH can authenticate
+  without prompting at login. Reconnect delays grow to 30 seconds.
+- **Forward failed:** check for another listener. The service retries without
+  closing healthy forwards. It never kills the process holding a port.
+- **Listening:** SSH accepted the listener. If requests still fail, check the
+  service on the destination port.
+
+Names are unique across hosts. Repeating an identical `add` is safe;
+remove and re-add to change a mapping. Each application should manage only
+its own names. Registrations live under
+`${XDG_CONFIG_HOME:-~/.config}/tunneld/forwards.d/`.
+
+To uninstall, use `tunneld list` and `tunneld remove NAME` for each entry
+before deleting `~/.local/bin/tunneld` and the `sup/tools.d/tunneld.json`
+manifest under your config directory.
