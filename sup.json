@@ -1,0 +1,5 @@
+{
+  "name": "tunneld",
+  "check": "tunneld update --check",
+  "update": "tunneld update"
+}

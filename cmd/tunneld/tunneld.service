@@ -1,0 +1,11 @@
+[Unit]
+Description=tunneld-{{.Host}} SSH forwards
+
+[Service]
+ExecStart="{{.Binary}}" run {{.Host}}
+Environment="XDG_CONFIG_HOME={{.Config}}" "PATH={{.Path}}"
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

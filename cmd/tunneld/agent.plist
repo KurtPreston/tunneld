@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{{.Label}}</string>
+  <key>ProgramArguments</key>
+  <array><string>{{.Binary}}</string><string>run</string><string>{{.Host}}</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>{{.Path}}</string>
+    <key>XDG_CONFIG_HOME</key><string>{{.Config}}</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>{{.Log}}</string>
+</dict>
+</plist>
