@@ -1,0 +1,84 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+type app struct{ root string }
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "tunneld:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if dir == "" {
+		dir = filepath.Join(home, ".config")
+	} else if !filepath.IsAbs(dir) {
+		return errors.New("XDG_CONFIG_HOME must be absolute")
+	}
+	a := app{filepath.Join(dir, "tunneld")}
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+	switch args[0] {
+	case "help", "--help", "-h":
+		fmt.Println(usage)
+		return nil
+	case "add":
+		if len(args) < 2 {
+			return errors.New(usage)
+		}
+		f := forward{Name: args[1]}
+		flags := flag.NewFlagSet("add", flag.ContinueOnError)
+		flags.StringVar(&f.Host, "host", "", "SSH host alias")
+		flags.IntVar(&f.Local, "local", 0, "local listener port")
+		flags.IntVar(&f.Remote, "remote", 0, "destination port (defaults to listener)")
+		if err := flags.Parse(args[2:]); err != nil {
+			return err
+		} else if flags.NArg() != 0 {
+			return errors.New(usage)
+		}
+		remoteSet := false
+		flags.Visit(func(opt *flag.Flag) {
+			if opt.Name == "remote" {
+				remoteSet = true
+			}
+		})
+		if !remoteSet {
+			f.Remote = f.Local
+		}
+		return a.edit(f, false)
+	case "remove":
+		if len(args) == 2 {
+			return a.edit(forward{Name: args[1]}, true)
+		}
+	case "list":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
+		fs, err := a.read()
+		if err != nil {
+			return err
+		}
+		for _, f := range fs {
+			fmt.Println(f)
+		}
+		return nil
+	}
+	return errors.New(usage)
+}
+
+const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT]
+       tunneld remove NAME | list`
