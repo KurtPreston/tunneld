@@ -33,6 +33,14 @@ func run(args []string) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "run":
+		if len(args) == 2 && identifier.MatchString(args[1]) {
+			return a.supervise(args[1])
+		}
+	case "status":
+		if len(args) == 1 {
+			return a.status()
+		}
 	case "help", "--help", "-h":
 		fmt.Println(usage)
 		return nil
@@ -81,4 +89,4 @@ func run(args []string) error {
 }
 
 const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT]
-       tunneld remove NAME | list`
+       tunneld remove NAME | list | status | run HOST`
