@@ -16,12 +16,15 @@ type forward struct {
 	Host    string `json:"host"`
 	Local   int    `json:"local"`
 	Remote  int    `json:"remote"`
+	Socket  string `json:"remoteSocket,omitempty"`
 	Reverse bool   `json:"reverse,omitempty"`
 }
 
 func (f forward) String() string {
 	if f.Reverse {
 		return fmt.Sprintf("%s\t%s\t%d <- %d", f.Name, f.Host, f.Local, f.Remote)
+	} else if f.Socket != "" {
+		return fmt.Sprintf("%s\t%s\t%d -> %s", f.Name, f.Host, f.Local, f.Socket)
 	}
 	return fmt.Sprintf("%s\t%s\t%d -> %d", f.Name, f.Host, f.Local, f.Remote)
 }
@@ -29,8 +32,14 @@ func (f forward) String() string {
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 func (f forward) validate(others []forward) error {
-	if !identifier.MatchString(f.Name) || !identifier.MatchString(f.Host) || f.Local < 1 || f.Local > 65535 || f.Remote < 1 || f.Remote > 65535 {
+	if !identifier.MatchString(f.Name) || !identifier.MatchString(f.Host) || f.Local < 1 || f.Local > 65535 {
 		return fmt.Errorf("invalid name, host alias or port: %s", f)
+	} else if f.Socket != "" {
+		if f.Reverse || f.Remote != 0 || !filepath.IsAbs(f.Socket) || strings.ContainsAny(f.Socket, ":\\\x00\r\n\t") {
+			return errors.New("expected an absolute remote socket path instead of a remote port")
+		}
+	} else if f.Remote < 1 || f.Remote > 65535 {
+		return fmt.Errorf("invalid remote port: %s", f)
 	}
 	for _, other := range others {
 		busy := !other.Reverse && !f.Reverse && f.Local == other.Local

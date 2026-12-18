@@ -27,6 +27,8 @@ func (m master) control(ctx context.Context, op string, f forward) error {
 	args := []string{"-F", "/dev/null", "-S", m.socket, "-O", op}
 	if f.Reverse {
 		args = append(args, "-R", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", f.Remote, f.Local))
+	} else if f.Socket != "" {
+		args = append(args, "-L", fmt.Sprintf("127.0.0.1:%d:%s", f.Local, f.Socket))
 	} else {
 		args = append(args, "-L", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", f.Local, f.Remote))
 	}

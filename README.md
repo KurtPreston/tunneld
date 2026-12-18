@@ -32,12 +32,17 @@ port 8000. Omit `--remote` for matching ports. Adding another forward for
 
 ```sh
 tunneld add api --host lab --local 9000
+tunneld add board --host lab --local 9002 --remote-socket /run/example.sock
 tunneld add preview --host lab --reverse 4000 --local 3000
 tunneld list
 tunneld logs lab
 tunneld restart lab
 tunneld remove preview
 ```
+
+Use `--remote-socket` instead of `--remote` to reach a Unix socket without
+opening a TCP port on the server. Supply the absolute path on the remote
+host. Anyone able to connect to the local port can use the forwarded socket.
 
 `--reverse` requests a listener on the **remote** machine's loopback
 interface and sends connections back to your local port. Omit `--local`

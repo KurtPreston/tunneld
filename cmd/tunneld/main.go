@@ -82,6 +82,7 @@ func run(args []string) error {
 		flags.IntVar(&f.Remote, "reverse", 0, "remote listener port")
 		var target int
 		flags.IntVar(&target, "remote", 0, "remote destination for a local listener")
+		flags.StringVar(&f.Socket, "remote-socket", "", "absolute remote Unix socket path")
 		if err := flags.Parse(args[2:]); err != nil {
 			return err
 		} else if flags.NArg() != 0 {
@@ -91,7 +92,11 @@ func run(args []string) error {
 		flags.Visit(func(opt *flag.Flag) {
 			set[opt.Name] = true
 		})
-		if set["reverse"] {
+		if set["remote-socket"] {
+			if set["remote"] || set["reverse"] || f.Socket == "" {
+				return errors.New("use --remote-socket with --local instead of --remote or --reverse")
+			}
+		} else if set["reverse"] {
 			if set["remote"] {
 				return errors.New("use --local for a reverse destination")
 			}
@@ -125,7 +130,7 @@ func run(args []string) error {
 	return errors.New(usage)
 }
 
-const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT]
+const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT | --remote-socket PATH]
        tunneld add NAME --host HOST --reverse PORT [--local PORT]
        tunneld remove NAME | list | status | run HOST | logs HOST | restart HOST
        tunneld version | update [--check] [--version vX.Y.Z]`
