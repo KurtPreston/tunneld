@@ -1,26 +1,65 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestRegistry(t *testing.T) {
+	manage := func(string, bool) error { return nil }
 	a := app{t.TempDir()}
 	f := forward{Name: "docs", Host: "lab", Local: 8080, Remote: 80}
 	g := forward{Name: "api", Host: "other", Local: 9090, Remote: 80}
 	for _, item := range []forward{f, f, g} {
-		if err := a.edit(item, false); err != nil {
+		if err := a.change(item, false, manage); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, bad := range []forward{{Name: "../bad", Host: "lab", Local: 42, Remote: 80}, {Name: "bad", Host: "-V", Local: 42, Remote: 80}, {Name: "busy", Host: "other", Local: 8080, Remote: 80}, {Name: "zero", Host: "lab", Local: 42}} {
-		if err := a.edit(bad, false); err == nil {
+		if err := a.change(bad, false, manage); err == nil {
 			t.Fatalf("accepted %v", bad)
 		}
 	}
-	if err := a.edit(f, true); err != nil {
+	if err := a.change(f, true, manage); err != nil {
 		t.Fatal(err)
 	}
+
 	fs, err := a.read()
 	if err != nil || len(fs) != 1 || fs[0] != g {
 		t.Fatalf("%v: %v", fs, err)
+	}
+}
+
+func TestServiceLifecycle(t *testing.T) {
+	a := app{t.TempDir()}
+	f := forward{Name: "docs", Host: "lab", Local: 8000, Remote: 80}
+	g := forward{Name: "api", Host: "lab", Local: 8001, Remote: 81}
+	fail := func(string, bool) error { return errors.New("service unavailable") }
+	if err := a.change(f, false, fail); err == nil {
+		t.Fatal("expected service failure")
+	}
+	if fs, err := a.read(); err != nil || len(fs) != 0 {
+		t.Fatalf("failed registration survived: %v %v", fs, err)
+	}
+	stops := 0
+	manage := func(host string, stop bool) error {
+		if stop {
+			stops++
+		}
+		return nil
+	}
+	for _, item := range []forward{f, g} {
+		if err := a.change(item, false, manage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.change(f, true, manage); err != nil || stops != 0 {
+		t.Fatalf("premature stop: %v", err)
+	}
+	if err := a.change(g, true, fail); err == nil {
+		t.Fatal("expected stop failure")
+	}
+	if err := a.change(g, true, manage); err != nil || stops != 1 {
+		t.Fatalf("retry stop: %v", err)
 	}
 }

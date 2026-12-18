@@ -33,6 +33,21 @@ func run(args []string) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "restart", "logs":
+		if len(args) != 2 || !identifier.MatchString(args[1]) {
+			return errors.New(usage)
+		}
+		s, err := a.service(args[1])
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(s.file); err != nil {
+			return err
+		}
+		if args[0] == "logs" {
+			return s.logs()
+		}
+		return s.restart()
 	case "run":
 		if len(args) == 2 && identifier.MatchString(args[1]) {
 			return a.supervise(args[1])
@@ -89,4 +104,4 @@ func run(args []string) error {
 }
 
 const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT]
-       tunneld remove NAME | list | status | run HOST`
+       tunneld remove NAME | list | status | run HOST | logs HOST | restart HOST`

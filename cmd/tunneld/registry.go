@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -96,6 +97,19 @@ func lock(path string, mode int) (*os.File, error) {
 }
 
 func (a app) edit(f forward, remove bool) error {
+	return a.change(f, remove, func(host string, stop bool) error {
+		s, err := a.service(host)
+		if err != nil {
+			return err
+		}
+		if stop {
+			return s.uninstall()
+		}
+		return s.install()
+	})
+}
+
+func (a app) change(f forward, remove bool, manage func(string, bool) error) error {
 	if err := os.MkdirAll(a.dir(), 0700); err != nil {
 		return err
 	}
@@ -112,9 +126,20 @@ func (a app) edit(f forward, remove bool) error {
 	for _, old := range fs {
 		if old.Name == f.Name {
 			if remove {
-				return os.Remove(path)
-			} else if old == f {
+				for _, other := range fs {
+					if other.Host == old.Host && other != old {
+						return os.Remove(path)
+					}
+				}
+				if err := manage(old.Host, true); err != nil {
+					return err
+				}
+				if err := os.Remove(path); err != nil {
+					return errors.Join(err, manage(old.Host, false))
+				}
 				return nil
+			} else if old == f {
+				return manage(f.Host, false)
 			}
 			return fmt.Errorf("remove %s before changing it", old.Name)
 		}
@@ -128,5 +153,11 @@ func (a app) edit(f forward, remove bool) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(path, append(data, '\n'))
+	if err := writeFile(path, append(data, '\n')); err != nil {
+		return err
+	}
+	if err := manage(f.Host, false); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
+	return nil
 }
