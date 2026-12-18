@@ -12,13 +12,17 @@ import (
 )
 
 type forward struct {
-	Name   string `json:"name"`
-	Host   string `json:"host"`
-	Local  int    `json:"local"`
-	Remote int    `json:"remote"`
+	Name    string `json:"name"`
+	Host    string `json:"host"`
+	Local   int    `json:"local"`
+	Remote  int    `json:"remote"`
+	Reverse bool   `json:"reverse,omitempty"`
 }
 
 func (f forward) String() string {
+	if f.Reverse {
+		return fmt.Sprintf("%s\t%s\t%d <- %d", f.Name, f.Host, f.Local, f.Remote)
+	}
 	return fmt.Sprintf("%s\t%s\t%d -> %d", f.Name, f.Host, f.Local, f.Remote)
 }
 
@@ -29,7 +33,11 @@ func (f forward) validate(others []forward) error {
 		return fmt.Errorf("invalid name, host alias or port: %s", f)
 	}
 	for _, other := range others {
-		if strings.EqualFold(f.Name, other.Name) || f.Local == other.Local {
+		busy := !other.Reverse && !f.Reverse && f.Local == other.Local
+		if f.Reverse && other.Reverse {
+			busy = f.Host == other.Host && f.Remote == other.Remote
+		}
+		if strings.EqualFold(f.Name, other.Name) || busy {
 			return fmt.Errorf("%s conflicts with %s", f, other)
 		}
 	}

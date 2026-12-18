@@ -67,19 +67,29 @@ func run(args []string) error {
 		flags := flag.NewFlagSet("add", flag.ContinueOnError)
 		flags.StringVar(&f.Host, "host", "", "SSH host alias")
 		flags.IntVar(&f.Local, "local", 0, "local listener port")
-		flags.IntVar(&f.Remote, "remote", 0, "destination port (defaults to listener)")
+		flags.IntVar(&f.Remote, "reverse", 0, "remote listener port")
+		var target int
+		flags.IntVar(&target, "remote", 0, "remote destination for a local listener")
 		if err := flags.Parse(args[2:]); err != nil {
 			return err
 		} else if flags.NArg() != 0 {
 			return errors.New(usage)
 		}
-		remoteSet := false
+		set := map[string]bool{}
 		flags.Visit(func(opt *flag.Flag) {
-			if opt.Name == "remote" {
-				remoteSet = true
-			}
+			set[opt.Name] = true
 		})
-		if !remoteSet {
+		if set["reverse"] {
+			if set["remote"] {
+				return errors.New("use --local for a reverse destination")
+			}
+			f.Reverse = true
+			if !set["local"] {
+				f.Local = f.Remote
+			}
+		} else if set["remote"] {
+			f.Remote = target
+		} else {
 			f.Remote = f.Local
 		}
 		return a.edit(f, false)
@@ -104,4 +114,5 @@ func run(args []string) error {
 }
 
 const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT]
+       tunneld add NAME --host HOST --reverse PORT [--local PORT]
        tunneld remove NAME | list | status | run HOST | logs HOST | restart HOST`

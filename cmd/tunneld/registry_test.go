@@ -5,6 +5,24 @@ import (
 	"testing"
 )
 
+func TestReverseListenerScope(t *testing.T) {
+	f := forward{Name: "docs", Host: "lab", Reverse: true, Remote: 8080, Local: 80}
+	other := f
+	other.Name = "api"
+	if err := other.validate([]forward{f}); err == nil {
+		t.Fatal("accepted duplicate remote listener")
+	}
+	other.Host = "second"
+	if err := other.validate([]forward{f}); err != nil {
+		t.Fatal(err)
+	}
+	other.Host = f.Host
+	other.Reverse = false
+	if err := other.validate([]forward{f}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRegistry(t *testing.T) {
 	manage := func(string, bool) error { return nil }
 	a := app{t.TempDir()}

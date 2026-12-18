@@ -25,7 +25,9 @@ func (m master) control(ctx context.Context, op string, f forward) error {
 	// Only the master reads user SSH config. A control request must not
 	// implicitly request other forwards declared there.
 	args := []string{"-F", "/dev/null", "-S", m.socket, "-O", op}
-	if op != "check" {
+	if f.Reverse {
+		args = append(args, "-R", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", f.Remote, f.Local))
+	} else {
 		args = append(args, "-L", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", f.Local, f.Remote))
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
