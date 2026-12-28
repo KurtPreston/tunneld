@@ -12,15 +12,19 @@ import (
 )
 
 type forward struct {
-	Name    string `json:"name"`
-	Host    string `json:"host"`
-	Local   int    `json:"local"`
-	Remote  int    `json:"remote"`
-	Reverse bool   `json:"reverse,omitempty"`
+	Name         string `json:"name"`
+	Host         string `json:"host"`
+	Local        int    `json:"local,omitempty"`
+	Remote       int    `json:"remote,omitempty"`
+	Reverse      bool   `json:"reverse,omitempty"`
+	LocalSocket  string `json:"localSocket,omitempty"`
+	RemoteSocket string `json:"remoteSocket,omitempty"`
 }
 
 func (f forward) String() string {
-	if f.Reverse {
+	if f.LocalSocket != "" {
+		return fmt.Sprintf("%s\t%s\t%s -> %s", f.Name, f.Host, f.LocalSocket, f.RemoteSocket)
+	} else if f.Reverse {
 		return fmt.Sprintf("%s\t%s\t%d <- %d", f.Name, f.Host, f.Local, f.Remote)
 	}
 	return fmt.Sprintf("%s\t%s\t%d -> %d", f.Name, f.Host, f.Local, f.Remote)
@@ -29,11 +33,17 @@ func (f forward) String() string {
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 func (f forward) validate(others []forward) error {
-	if !identifier.MatchString(f.Name) || !identifier.MatchString(f.Host) || f.Local < 1 || f.Local > 65535 || f.Remote < 1 || f.Remote > 65535 {
+	if !identifier.MatchString(f.Name) || !identifier.MatchString(f.Host) {
+		return fmt.Errorf("invalid name or host alias: %q, %q", f.Name, f.Host)
+	} else if f.LocalSocket != "" || f.RemoteSocket != "" {
+		if f.Reverse || f.Local != 0 || f.Remote != 0 || !socketPath(f.LocalSocket) || !socketPath(f.RemoteSocket) {
+			return fmt.Errorf("%s: expected two absolute Unix socket paths without ports or reverse", f.Name)
+		}
+	} else if f.Local < 1 || f.Local > 65535 || f.Remote < 1 || f.Remote > 65535 {
 		return fmt.Errorf("invalid name, host alias or port: %s", f)
 	}
 	for _, other := range others {
-		busy := !other.Reverse && !f.Reverse && f.Local == other.Local
+		busy := !other.Reverse && !f.Reverse && f.Local == other.Local && f.LocalSocket == other.LocalSocket
 		if f.Reverse && other.Reverse {
 			busy = f.Host == other.Host && f.Remote == other.Remote
 		}
@@ -42,6 +52,12 @@ func (f forward) validate(others []forward) error {
 		}
 	}
 	return nil
+}
+
+// OpenSSH parses colon-delimited fields with bracket and backslash escapes.
+func socketPath(path string) bool {
+	return filepath.IsAbs(path) && path != "/" && filepath.Clean(path) == path &&
+		!strings.ContainsAny(path, ":[]\\\x00\r\n\t")
 }
 
 func (a app) dir() string { return filepath.Join(a.root, "forwards.d") }

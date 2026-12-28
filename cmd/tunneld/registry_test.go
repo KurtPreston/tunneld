@@ -23,6 +23,34 @@ func TestReverseListenerScope(t *testing.T) {
 	}
 }
 
+func TestSocketRegistration(t *testing.T) {
+	a := app{t.TempDir()}
+	manage := func(string, bool) error { return nil }
+	f := forward{Name: "api", Host: "lab", LocalSocket: "/private/app/api.sock", RemoteSocket: "/run/app/api.sock"}
+	g := forward{Name: "logs", Host: "lab", LocalSocket: "/private/app/log.sock", RemoteSocket: "/run/app/log.sock"}
+	for _, item := range []forward{f, f, g} {
+		if err := a.change(item, false, manage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fs, err := a.read()
+	if err != nil || len(fs) != 2 || fs[0] != f || fs[1] != g {
+		t.Fatalf("round trip: %v, %v", fs, err)
+	}
+
+	// A local path is exclusive across hosts.
+	g.Host, g.Name, g.LocalSocket = "other", "copy", f.LocalSocket
+	if err := g.validate(fs); err == nil {
+		t.Fatal("accepted duplicate local socket")
+	}
+	for _, path := range []string{"", "relative.sock", "/tmp/../run/api", "/tmp/a:b", "/tmp/bad\\path"} {
+		g.RemoteSocket = path
+		if err := g.validate(nil); err == nil {
+			t.Errorf("accepted remote socket %q", path)
+		}
+	}
+}
+
 func TestRegistry(t *testing.T) {
 	manage := func(string, bool) error { return nil }
 	a := app{t.TempDir()}

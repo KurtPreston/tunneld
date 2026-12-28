@@ -1,6 +1,6 @@
 # tunneld
 
-Keep multiple TCP port forwards running over one SSH connection per host.
+Keep TCP port and Unix socket forwards running over one SSH connection per host.
 Each host starts at login and reconnects independently on macOS and Linux.
 
 ## First forward
@@ -44,6 +44,23 @@ interface and sends connections back to your local port. Omit `--local`
 for matching ports. Use only with a trusted server: its SSH configuration
 must honor loopback binds (`GatewayPorts no` or `clientspecified`).
 `GatewayPorts yes` can expose a reverse listener to other machines.
+
+## Forward a private Unix socket
+
+Use a local socket when a remote service relies on filesystem permissions
+instead of a TCP port. Create a private directory owned by your user first:
+
+```sh
+mkdir -m 700 "$HOME/.app-tunnels"
+tunneld add app --host lab --local-socket "$HOME/.app-tunnels/api.sock" --remote-socket /run/app/api.sock
+curl --unix-socket "$HOME/.app-tunnels/api.sock" http://localhost/health
+```
+
+Use absolute paths on both ends. Socket forwards are local only and can't
+be mixed with port flags. The server must allow stream-local forwarding.
+An occupied path is never overwritten. If a forced shutdown leaves a stale
+socket, confirm no process owns it before removing it; tunneld retries
+automatically.
 
 ## Install and update releases
 
