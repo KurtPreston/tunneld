@@ -124,13 +124,10 @@ func run(args []string) error {
 			return errors.New(usage)
 		}
 		fs, err := a.read()
-		if err != nil {
-			return err
-		}
 		for _, f := range fs {
 			fmt.Println(f)
 		}
-		return nil
+		return err
 	}
 	return errors.New(usage)
 }
