@@ -78,11 +78,12 @@ func run(args []string) error {
 		f := forward{Name: args[1]}
 		flags := flag.NewFlagSet("add", flag.ContinueOnError)
 		flags.StringVar(&f.Host, "host", "", "SSH host alias")
+		flags.StringVar(&f.LocalSocket, "local-socket", "", "absolute local Unix listener path")
+		flags.StringVar(&f.RemoteSocket, "remote-socket", "", "absolute remote Unix destination path")
 		flags.IntVar(&f.Local, "local", 0, "local listener port")
 		flags.IntVar(&f.Remote, "reverse", 0, "remote listener port")
 		var target int
 		flags.IntVar(&target, "remote", 0, "remote destination for a local listener")
-		flags.StringVar(&f.Socket, "remote-socket", "", "absolute remote Unix socket path")
 		if err := flags.Parse(args[2:]); err != nil {
 			return err
 		} else if flags.NArg() != 0 {
@@ -92,8 +93,12 @@ func run(args []string) error {
 		flags.Visit(func(opt *flag.Flag) {
 			set[opt.Name] = true
 		})
-		if set["remote-socket"] {
-			if set["remote"] || set["reverse"] || f.Socket == "" {
+		if set["local-socket"] {
+			if set["local"] || set["remote"] || set["reverse"] || f.LocalSocket == "" || f.RemoteSocket == "" {
+				return errors.New("use --local-socket and --remote-socket together without port flags")
+			}
+		} else if set["remote-socket"] {
+			if !set["local"] || set["remote"] || set["reverse"] || f.RemoteSocket == "" {
 				return errors.New("use --remote-socket with --local instead of --remote or --reverse")
 			}
 		} else if set["reverse"] {
@@ -132,5 +137,6 @@ func run(args []string) error {
 
 const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT | --remote-socket PATH]
        tunneld add NAME --host HOST --reverse PORT [--local PORT]
+       tunneld add NAME --host HOST --local-socket PATH --remote-socket PATH
        tunneld remove NAME | list | status | run HOST | logs HOST | restart HOST
        tunneld version | update [--check] [--version vX.Y.Z]`

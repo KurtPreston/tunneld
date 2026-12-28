@@ -6,11 +6,39 @@ on:
   workflow_call:
 permissions:
   contents: read
+  statuses: read
 jobs:
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.select.outputs.os }}
+    steps:
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXTERNAL: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.repository.id }}
+        run: |
+          platforms='["ubuntu-latest","macos-latest"]'
+          if [[ "$EXTERNAL" == false ]]; then
+            if statuses=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$REVISION/statuses"); then
+              # GitHub returns newest first. Never reuse an older success after a failed check.
+              if jq -e 'map(.[]) | map(select(.context == "ci/macos-arm64")) | first |
+                  .state == "success" and (.creator.id == 485884 or .creator.id == 34801267)' <<<"$statuses" >/dev/null; then
+                echo "Using the verified Apple silicon result for $REVISION"
+                platforms='["ubuntu-latest"]'
+              fi
+            else
+              echo "::warning::Could not read commit statuses; running hosted macOS checks."
+            fi
+          fi
+          echo "os=$platforms" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: platforms
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

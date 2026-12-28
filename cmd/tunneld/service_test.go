@@ -31,6 +31,28 @@ func TestInstalledService(t *testing.T) {
 	if err := run([]string{"add", "site", "--host", "lab", "--local", "8000"}); err != nil {
 		t.Fatal(err)
 	}
+	socket := []string{"add", "api", "--host", "lab", "--local-socket", "/private/api.sock", "--remote-socket", "/run/api.sock"}
+	for _, flag := range []string{"--local", "--remote", "--reverse"} {
+		if err := run(append(socket, flag, "0")); err == nil {
+			t.Errorf("accepted socket forward with %s", flag)
+		}
+	}
+	if err := run(socket); err != nil {
+		t.Fatal(err)
+	} else if err := run([]string{"remove", "api"}); err != nil {
+		t.Fatal(err)
+	}
+	board := []string{"add", "board", "--host", "lab", "--local", "8001", "--remote-socket", "/run/board.sock"}
+	for _, flag := range []string{"--remote", "--reverse"} {
+		if err := run(append(board, flag, "0")); err == nil {
+			t.Errorf("accepted remote socket with %s", flag)
+		}
+	}
+	if err := run(board); err != nil {
+		t.Fatal(err)
+	} else if err := run([]string{"remove", "board"}); err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS == "darwin" {
 		if err := command("plutil", "-lint", s.file); err != nil {
 			t.Fatal(err)
