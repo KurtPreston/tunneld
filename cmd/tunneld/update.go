@@ -109,12 +109,9 @@ func (a app) update(args []string) error {
 }
 
 func (a app) restartActive() error {
-	fs, err := a.read()
-	if err != nil {
-		return err
-	}
+	fs, readErr := a.read()
 	seen := map[string]bool{}
-	var failures []error
+	failures := []error{readErr}
 	for _, f := range fs {
 		if seen[f.Host] {
 			continue

@@ -2,8 +2,61 @@ package main
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestPartialRegistry(t *testing.T) {
+	a := app{t.TempDir()}
+	if err := os.Mkdir(a.dir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"broken":   `{`,
+		"invalid":  `{"name":"invalid","host":"lab","local":8000}`,
+		"mismatch": `{"name":"other","host":"lab","local":8000,"remote":80}`,
+		"site":     `{"name":"site","host":"lab","local":8000,"remote":80}`,
+		"taken":    `{"name":"taken","host":"other","local":8000,"remote":81}`,
+		"web":      `{"name":"web","host":"other","local":8001,"remote":81}`,
+	} {
+		if err := os.WriteFile(filepath.Join(a.dir(), name+".json"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fs, err := a.read()
+	if len(fs) != 2 || fs[0].Name != "site" || fs[1].Name != "web" {
+		t.Fatalf("valid registrations: %v", fs)
+	}
+	for _, name := range []string{"broken", "invalid", "mismatch", "taken"} {
+		if err == nil || !strings.Contains(err.Error(), name+".json") {
+			t.Errorf("missing diagnostic for %s: %v", name, err)
+		}
+	}
+	if err := a.change(fs[0], true, func(string, bool) error {
+		t.Fatal("managed service with incomplete registry")
+		return nil
+	}); err == nil {
+		t.Fatal("removed registration with incomplete registry")
+	}
+}
+
+func TestRegistryScanFailure(t *testing.T) {
+	a := app{t.TempDir()}
+	if err := os.WriteFile(a.dir(), nil, 0600); err != nil {
+		t.Fatal(err)
+	} else if fs, err := a.read(); err == nil || fs != nil {
+		t.Fatalf("expected failed scan, got %v, %v", fs, err)
+	}
+	if err := os.Remove(a.dir()); err != nil {
+		t.Fatal(err)
+	} else if err := os.MkdirAll(filepath.Join(a.dir(), "bad.json"), 0700); err != nil {
+		t.Fatal(err)
+	} else if fs, err := a.read(); err == nil || fs == nil || len(fs) != 0 {
+		t.Fatalf("expected completed scan with no valid entries, got %v, %v", fs, err)
+	}
+}
 
 func TestReverseListenerScope(t *testing.T) {
 	f := forward{Name: "docs", Host: "lab", Reverse: true, Remote: 8080, Local: 80}

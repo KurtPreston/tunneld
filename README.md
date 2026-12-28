@@ -100,6 +100,11 @@ remove and re-add to change a mapping. Each application should manage only
 its own names. Registrations live under
 `${XDG_CONFIG_HOME:-~/.config}/tunneld/forwards.d/`.
 
+If a registration is unreadable or invalid, other forwards keep running.
+`list` and `status` show valid entries, report skipped files and exit nonzero.
+For conflicts, the first valid file in filename order wins. Fix or move the
+reported files out of `forwards.d` before using `add` or `remove`.
+
 To uninstall, use `tunneld list` and `tunneld remove NAME` for each entry
 before deleting `~/.local/bin/tunneld` and the `sup/tools.d/tunneld.json`
 manifest under your config directory.

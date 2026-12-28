@@ -132,10 +132,7 @@ func (m master) sync(ctx context.Context, fs []forward) (state, error) {
 func (a app) statePath(host string) string { return filepath.Join(a.root, host+".status") }
 
 func (a app) status() error {
-	fs, err := a.read()
-	if err != nil {
-		return err
-	}
+	fs, readErr := a.read()
 	for _, f := range fs {
 		path := a.statePath(f.Host)
 		guard, err := lock(path+".lock", syscall.LOCK_NB)
@@ -163,7 +160,7 @@ func (a app) status() error {
 		}
 		fmt.Println(f, "\t", s.Connection, result)
 	}
-	return nil
+	return readErr
 }
 
 func (a app) supervise(host string) error {
@@ -233,6 +230,7 @@ func (a app) connect(parent context.Context, host string) error {
 	defer ticker.Stop()
 	start := time.Now()
 	previous := ""
+	lastWarning := ""
 	for {
 		select {
 		case <-ctx.Done():
@@ -247,8 +245,14 @@ func (a app) connect(parent context.Context, host string) error {
 				continue
 			}
 			fs, err := a.read()
-			if err != nil {
+			if err == nil {
+				lastWarning = ""
+			} else if err.Error() != lastWarning {
 				log.Println(err)
+				lastWarning = err.Error()
+			}
+			// A failed directory scan is not a request to cancel every listener.
+			if fs == nil && err != nil {
 				continue
 			}
 			s, err := m.sync(ctx, fs)

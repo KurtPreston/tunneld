@@ -62,6 +62,8 @@ func socketPath(path string) bool {
 
 func (a app) dir() string { return filepath.Join(a.root, "forwards.d") }
 
+// A nil slice with an error means the directory couldn't be scanned.
+// Otherwise the slice contains all valid entries, even if some were rejected.
 func (a app) read() ([]forward, error) {
 	entries, err := os.ReadDir(a.dir())
 	if os.IsNotExist(err) {
@@ -69,27 +71,34 @@ func (a app) read() ([]forward, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	var fs []forward
+	fs := make([]forward, 0, len(entries))
+	var rejected []error
 	for _, entry := range entries {
 		if !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
 		path := filepath.Join(a.dir(), entry.Name())
-		data, err := os.ReadFile(path)
+		f, err := readForward(path, fs)
 		if err != nil {
-			return nil, err
-		}
-		var f forward
-		if err := json.Unmarshal(data, &f); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		} else if f.Name+".json" != entry.Name() {
-			return nil, fmt.Errorf("name mismatch in %s", path)
-		} else if err := f.validate(fs); err != nil {
-			return nil, err
+			rejected = append(rejected, fmt.Errorf("skipping %s: %w", path, err))
+			continue
 		}
 		fs = append(fs, f)
 	}
-	return fs, nil
+	return fs, errors.Join(rejected...)
+}
+
+func readForward(path string, others []forward) (forward, error) {
+	var f forward
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return f, err
+	} else if err := json.Unmarshal(data, &f); err != nil {
+		return f, err
+	} else if f.Name+".json" != filepath.Base(path) {
+		return f, errors.New("name mismatch")
+	}
+	return f, f.validate(others)
 }
 
 func writeFile(path string, data []byte) error {
