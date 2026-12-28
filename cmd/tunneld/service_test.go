@@ -42,6 +42,17 @@ func TestInstalledService(t *testing.T) {
 	} else if err := run([]string{"remove", "api"}); err != nil {
 		t.Fatal(err)
 	}
+	board := []string{"add", "board", "--host", "lab", "--local", "8001", "--remote-socket", "/run/board.sock"}
+	for _, flag := range []string{"--remote", "--reverse"} {
+		if err := run(append(board, flag, "0")); err == nil {
+			t.Errorf("accepted remote socket with %s", flag)
+		}
+	}
+	if err := run(board); err != nil {
+		t.Fatal(err)
+	} else if err := run([]string{"remove", "board"}); err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS == "darwin" {
 		if err := command("plutil", "-lint", s.file); err != nil {
 			t.Fatal(err)

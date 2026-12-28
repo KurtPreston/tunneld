@@ -93,9 +93,13 @@ func run(args []string) error {
 		flags.Visit(func(opt *flag.Flag) {
 			set[opt.Name] = true
 		})
-		if set["local-socket"] || set["remote-socket"] {
+		if set["local-socket"] {
 			if set["local"] || set["remote"] || set["reverse"] || f.LocalSocket == "" || f.RemoteSocket == "" {
 				return errors.New("use --local-socket and --remote-socket together without port flags")
+			}
+		} else if set["remote-socket"] {
+			if !set["local"] || set["remote"] || set["reverse"] || f.RemoteSocket == "" {
+				return errors.New("use --remote-socket with --local instead of --remote or --reverse")
 			}
 		} else if set["reverse"] {
 			if set["remote"] {
@@ -131,7 +135,7 @@ func run(args []string) error {
 	return errors.New(usage)
 }
 
-const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT]
+const usage = `usage: tunneld add NAME --host HOST --local PORT [--remote PORT | --remote-socket PATH]
        tunneld add NAME --host HOST --reverse PORT [--local PORT]
        tunneld add NAME --host HOST --local-socket PATH --remote-socket PATH
        tunneld remove NAME | list | status | run HOST | logs HOST | restart HOST

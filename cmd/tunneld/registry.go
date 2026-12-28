@@ -26,6 +26,8 @@ func (f forward) String() string {
 		return fmt.Sprintf("%s\t%s\t%s -> %s", f.Name, f.Host, f.LocalSocket, f.RemoteSocket)
 	} else if f.Reverse {
 		return fmt.Sprintf("%s\t%s\t%d <- %d", f.Name, f.Host, f.Local, f.Remote)
+	} else if f.RemoteSocket != "" {
+		return fmt.Sprintf("%s\t%s\t%d -> %s", f.Name, f.Host, f.Local, f.RemoteSocket)
 	}
 	return fmt.Sprintf("%s\t%s\t%d -> %d", f.Name, f.Host, f.Local, f.Remote)
 }
@@ -35,12 +37,18 @@ var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 func (f forward) validate(others []forward) error {
 	if !identifier.MatchString(f.Name) || !identifier.MatchString(f.Host) {
 		return fmt.Errorf("invalid name or host alias: %q, %q", f.Name, f.Host)
-	} else if f.LocalSocket != "" || f.RemoteSocket != "" {
+	} else if f.LocalSocket != "" {
 		if f.Reverse || f.Local != 0 || f.Remote != 0 || !socketPath(f.LocalSocket) || !socketPath(f.RemoteSocket) {
 			return fmt.Errorf("%s: expected two absolute Unix socket paths without ports or reverse", f.Name)
 		}
-	} else if f.Local < 1 || f.Local > 65535 || f.Remote < 1 || f.Remote > 65535 {
-		return fmt.Errorf("invalid name, host alias or port: %s", f)
+	} else if f.Local < 1 || f.Local > 65535 {
+		return fmt.Errorf("invalid local port: %s", f)
+	} else if f.RemoteSocket != "" {
+		if f.Reverse || f.Remote != 0 || !socketPath(f.RemoteSocket) {
+			return fmt.Errorf("%s: expected an absolute remote socket path without remote port or reverse", f.Name)
+		}
+	} else if f.Remote < 1 || f.Remote > 65535 {
+		return fmt.Errorf("invalid remote port: %s", f)
 	}
 	for _, other := range others {
 		busy := !other.Reverse && !f.Reverse && f.Local == other.Local && f.LocalSocket == other.LocalSocket
